@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Modelado 3D — Casos Reales</title>
+<style>
+  /* ─────────────────────────────────────────────────────────────
+     FUENTES: se importan desde Google Fonts dos tipografías:
+     - IBM Plex Mono : para código y etiquetas técnicas
+     - Space Grotesk : para texto general de interfaz
+  ───────────────────────────────────────────────────────────── */
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap');
+
+  /* ─────────────────────────────────────────────────────────────
+     VARIABLES GLOBALES DE COLOR Y TIPOGRAFÍA
+     Se definen en :root para reutilizarlas en todo el CSS.
+     Cambiar aquí afecta a toda la paleta de colores.
+  ───────────────────────────────────────────────────────────── */
+  :root {
+    --bg:     #070b12;   /* fondo general muy oscuro */
+    --card:   #0d1520;   /* fondo de la barra lateral */
+    --border: #1a2840;   /* color de los bordes y separadores */
+    --accent: #3b82f6;   /* azul principal, para pestañas activas */
+    --text:   #e2eaf5;   /* texto principal claro */
+    --muted:  #4a6080;   /* texto secundario / apagado */
+    --mono:   'IBM Plex Mono', monospace;
+    --sans:   'Space Grotesk', sans-serif;
+  }
+
+  /* Reset básico: quita márgenes/paddings por defecto del navegador */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+
+  /* ── ENCABEZADO ─────────────────────────────────────────────── */
+  header {
+    padding: 24px 40px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+  header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+  header span {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ── BARRA DE PESTAÑAS (tabs) ──────────────────────────────── */
+  /* nav contiene los botones de cada caso/sector */
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 16px 40px 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;   /* scroll horizontal si hay muchas pestañas */
+  }
+  /* Ocultamos la scrollbar pero el scroll sigue funcionando */
+  nav::-webkit-scrollbar { display: none; }
+
+  /* Estilo base de cada pestaña */
+  .tab {
+    padding: 8px 18px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--mono);
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: color .15s, border-color .15s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    outline: none;
+  }
+  .tab:hover { color: var(--text); }
+  /* Pestaña activa: resaltada en azul con subrayado */
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── LAYOUT PRINCIPAL ──────────────────────────────────────── */
+  /* Dos columnas: canvas ocupa el resto, sidebar tiene ancho fijo */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    height: calc(100vh - 109px);  /* 109px = altura de header + nav */
+  }
+
+  /* ── CANVAS (área 3D) ──────────────────────────────────────── */
+  #canvas-wrap {
+    position: relative;
+    background: #040810;
+  }
+  /* El canvas de Three.js se inserta aquí como elemento block */
+  #canvas-wrap canvas { display: block; }
+
+  /* ── BARRA LATERAL (información del caso) ──────────────────── */
+  aside {
+    background: var(--card);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── BLOQUE DE INFORMACIÓN DEL CASO ─────────────────────────── */
+  .case-info {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  /* Etiqueta del sector (ej. "VIDEOJUEGOS") en azul pequeño */
+  .case-sector {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .case-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    line-height: 1.3;
+  }
+  .case-desc {
+    font-size: 13px;
+    color: #8aaccc;
+    line-height: 1.6;
+  }
+
+  /* ── BLOQUE PROBLEMA / SOLUCIÓN ────────────────────────────── */
+  .ps-block {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ps-row { display: flex; gap: 10px; align-items: flex-start; }
+  /* Etiquetas de PROBLEMA y SOLUCIÓN 3D */
+  .ps-badge {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 2px 7px;
+    border-radius: 2px;
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+  .ps-badge.problem  { background: rgba(239,68,68,.15); color: #ef4444; }
+  .ps-badge.solution { background: rgba(34,197,94,.15);  color: #22c55e; }
+  .ps-text { font-size: 12px; color: #8aaccc; line-height: 1.55; }
+
+  /* ── BLOQUE DE CÓDIGO ─────────────────────────────────────── */
+  /* Ocupa el espacio restante de la barra lateral y permite scroll */
+  .code-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+  }
+  .code-wrap::-webkit-scrollbar { width: 3px; }
+  .code-wrap::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .code-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  /* Bloque <pre> que muestra el código con sintaxis coloreada */
+  pre {
+    background: #040810;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.75;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  /* ── COLORES DE SINTAXIS (clases usadas en el HTML del código) ─
+     .ck = keyword  (const, new, if…)     → azul
+     .cv = variable (nombres de variables) → verde
+     .cs = string   (valores texto)        → amarillo-ocre
+     .cc = comment  (comentarios //)       → gris azulado
+     .cn = number   (valores numéricos)    → naranja
+  ───────────────────────────────────────────────────────────── */
+  .ck { color: #7aa2f7; }
+  .cv { color: #9ece6a; }
+  .cs { color: #e0af68; }
+  .cc { color: #3d5a7a; }
+  .cn { color: #ff9e64; }
+
+  /* ── ETIQUETA SUPERPUESTA EN EL CANVAS ─────────────────────── */
+  #scene-label {
+    position: absolute;
+    top: 14px; left: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    pointer-events: none;   /* no interfiere con el ratón/OrbitControls */
+  }
+  #scene-label strong { color: var(--accent); }
+
+  /* ── HUD DEL VIDEOJUEGO (nuevo panel de estado en pantalla) ── */
+  /* Se muestra sólo cuando el caso activo es "Videojuegos" */
+  #game-hud {
+    display: none;                /* oculto por defecto */
+    position: absolute;
+    top: 14px; right: 14px;
+    background: rgba(4, 8, 16, 0.85);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+    min-width: 180px;
+    pointer-events: none;
+  }
+  #game-hud .hud-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  #game-hud .hud-label { color: var(--muted); }
+  #game-hud .hud-val   { color: #ffdd44; font-weight: 600; }
+  #game-hud .hud-val.hit { color: #ef4444; }
+
+  /* Barra de vida del jugador */
+  .health-bar-bg {
+    height: 6px;
+    background: #1a2840;
+    border-radius: 3px;
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .health-bar-fill {
+    height: 100%;
+    width: 80%;
+    background: linear-gradient(90deg, #22c55e, #86efac);
+    border-radius: 3px;
+    transition: width 0.3s;
+  }
+
+  /* ── LEYENDA DE LA HITBOX ───────────────────────────────────── */
+  #hitbox-legend {
+    display: none;
+    position: absolute;
+    bottom: 16px; left: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  #hitbox-legend .leg-row { display: flex; align-items: center; gap: 8px; }
+  #hitbox-legend .leg-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- ── ENCABEZADO PRINCIPAL ───────────────────────────────────── -->
+<header>
+  <h1>Modelado 3D — Casos Reales</h1>
+  <span>Three.js · WebGL · sin instalación</span>
+</header>
+
+<!-- ── BARRA DE PESTAÑAS (se llena dinámicamente con JS) ──────── -->
+<nav id="tabs"></nav>
+
+<!-- ── LAYOUT: canvas a la izquierda, info a la derecha ─────────── -->
+<main>
+  <!-- Contenedor del canvas 3D -->
+  <div id="canvas-wrap">
+    <!-- Etiqueta con el nombre del caso activo -->
+    <div id="scene-label">ESCENA ACTIVA: <strong id="lbl-scene">—</strong></div>
+
+    <!-- HUD del videojuego (visible sólo en el caso Videojuegos) -->
+    <div id="game-hud">
+      <div class="hud-row">
+        <span class="hud-label">PUNTUACIÓN</span>
+        <span class="hud-val" id="hud-score">0</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">VIDA</span>
+        <span class="hud-val" id="hud-hp">100</span>
+      </div>
+      <div class="health-bar-bg">
+        <div class="health-bar-fill" id="hud-bar"></div>
+      </div>
+      <div class="hud-row" style="margin-top:8px;">
+        <span class="hud-label">ESTADO</span>
+        <span class="hud-val" id="hud-status">EN SUELO</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">COLISIÓN</span>
+        <span class="hud-val" id="hud-hit">NO</span>
+      </div>
+      <!-- Guía de controles visible en pantalla -->
+      <div style="margin-top:10px; border-top:1px solid #1a2840; padding-top:8px; color:#4a6080; font-size:10px; line-height:1.8;">
+        WASD / flechas · mover<br>
+        ESPACIO · saltar
+      </div>
+    </div>
+
+    <!-- Leyenda de colores de la escena de videojuegos -->
+    <div id="hitbox-legend">
+      <div class="leg-row">
+        <div class="leg-dot" style="background:#3b82f6;"></div>
+        <span>Personaje (cápsula)</span>
+      </div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:#ff3333; opacity:0.6;"></div>
+        <span>Hitbox (wireframe)</span>
+      </div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:#ffdd00;"></div>
+        <span>Proyectil</span>
+      </div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:#22c55e;"></div>
+        <span>Enemigo</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── BARRA LATERAL (información del caso activo) ─────────── -->
+  <aside>
+    <!-- Bloque: sector, título y descripción -->
+    <div class="case-info">
+      <div class="case-sector" id="info-sector"></div>
+      <div class="case-title"  id="info-title"></div>
+      <div class="case-desc"   id="info-desc"></div>
+    </div>
+    <!-- Bloque: problema y solución -->
+    <div class="ps-block">
+      <div class="ps-row">
+        <span class="ps-badge problem">PROBLEMA</span>
+        <span class="ps-text" id="info-problem"></span>
+      </div>
+      <div class="ps-row">
+        <span class="ps-badge solution">SOLUCIÓN 3D</span>
+        <span class="ps-text" id="info-solution"></span>
+      </div>
+    </div>
+    <!-- Bloque: código Three.js de ejemplo -->
+    <div class="code-wrap">
+      <div class="code-label">// CÓDIGO THREE.JS</div>
+      <pre id="code-block"></pre>
+    </div>
+  </aside>
+</main>
+
+<!-- ─────────────────────────────────────────────────────────────
+     IMPORTMAP: le dice al navegador dónde encontrar Three.js
+     y sus módulos adicionales (como OrbitControls) sin instalar nada.
+     "three"         → biblioteca principal 3D
+     "three/addons/" → controles de cámara, cargadores, etc.
+───────────────────────────────────────────────────────────────── -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+// ── IMPORTACIONES ────────────────────────────────────────────────
+// Three.js: librería principal para crear escenas 3D en WebGL
+import * as THREE from 'three';
+// OrbitControls: permite al usuario rotar/zoom/pan la cámara con el ratón
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+
+// ═══════════════════════════════════════════════════════════════
+//  DATOS DE TODOS LOS CASOS
+//  Cada objeto del array representa un caso de uso del modelado 3D.
+//  Estructura de cada caso:
+//    sector   → nombre de la pestaña
+//    title    → título largo del caso
+//    desc     → descripción breve del caso
+//    problem  → el problema que resuelve el 3D
+//    solution → cómo el 3D lo soluciona
+//    color    → color principal del caso (para la escena)
+//    code     → HTML con sintaxis coloreada para mostrar en la sidebar
+//    build()  → función que construye la escena 3D; devuelve los objetos animables
+//    animate()→ función llamada cada frame con (objetos, tiempo)
+// ═══════════════════════════════════════════════════════════════
+const CASOS = [
+
+  // ══════════════════════════════════════════════
+  //  CASO 1 — VIDEOJUEGOS (INTERACTIVO)
+  //  El jugador controla el personaje con el teclado:
+  //    W / ↑  → mover hacia adelante (eje Z)
+  //    S / ↓  → mover hacia atrás
+  //    A / ←  → mover a la izquierda (eje X)
+  //    D / →  → mover a la derecha
+  //    ESPACIO → saltar
+  //  Un proyectil automático cruza la escena y detecta
+  //  colisión con la hitbox del jugador usando Box3.
+  // ══════════════════════════════════════════════
+  {
+    sector: "Videojuegos",
+    title: "Personaje con hitbox de colisión",
+    desc: "Controla el personaje con WASD o las flechas del teclado. ESPACIO para saltar. Esquiva el proyectil amarillo. La hitbox roja muestra la caja de colisión real.",
+    problem: "Calcular colisiones sobre la malla poligonal completa del personaje es costoso y lento a 60 fps.",
+    solution: "Se usa una BoxGeometry simplificada como hitbox. El motor solo evalúa esa caja, no los miles de polígonos del modelo.",
+    color: 0x3b82f6,
+
+    // Código de ejemplo que se muestra en la barra lateral
+    code: `<span class="cc">// ─── Teclas presionadas (registro en tiempo real) ──</span>
+<span class="ck">const</span> <span class="cv">keys</span> = {};
+window.addEventListener(<span class="cs">'keydown'</span>, e => keys[e.code] = <span class="ck">true</span>);
+window.addEventListener(<span class="cs">'keyup'</span>,   e => keys[e.code] = <span class="ck">false</span>);
+
+<span class="cc">// ─── En cada frame: mover según teclas activas ─────</span>
+<span class="ck">const</span> <span class="cv">vel</span> = <span class="cn">0.06</span>; <span class="cc">// velocidad de movimiento</span>
+<span class="ck">if</span> (keys[<span class="cs">'KeyW'</span>] || keys[<span class="cs">'ArrowUp'</span>])    player.position.z -= vel;
+<span class="ck">if</span> (keys[<span class="cs">'KeyS'</span>] || keys[<span class="cs">'ArrowDown'</span>])  player.position.z += vel;
+<span class="ck">if</span> (keys[<span class="cs">'KeyA'</span>] || keys[<span class="cs">'ArrowLeft'</span>])  player.position.x -= vel;
+<span class="ck">if</span> (keys[<span class="cs">'KeyD'</span>] || keys[<span class="cs">'ArrowRight'</span>]) player.position.x += vel;
+
+<span class="cc">// ─── Salto con gravedad simple ──────────────────────</span>
+<span class="ck">if</span> (keys[<span class="cs">'Space'</span>] && enSuelo) {
+  velY = <span class="cn">0.15</span>;   <span class="cc">// impulso inicial hacia arriba</span>
+  enSuelo = <span class="ck">false</span>;
+}
+velY -= <span class="cn">0.008</span>;          <span class="cc">// gravedad: resta velocidad cada frame</span>
+player.position.y += velY;
+<span class="ck">if</span> (player.position.y <= suelo) { <span class="cc">// toca el suelo</span>
+  player.position.y = suelo;
+  velY = <span class="cn">0</span>;
+  enSuelo = <span class="ck">true</span>;
+}
+
+<span class="cc">// ─── Colisión AABB proyectil ↔ hitbox ──────────────</span>
+<span class="ck">const</span> <span class="cv">golpe</span> = playerBox.intersectsBox(bulletBox);`,
+
+    // ── build(): construye la escena 3D del videojuego ──────────
+    build(scene) {
+      addFloor(scene, 0x0a1020);
+      addLights(scene);
+
+      // ── PERSONAJE: grupo con cuerpo + ojos ───────────────────
+      // Group permite mover cuerpo y ojos juntos con una sola posición
+      const playerGroup = new THREE.Group();
+
+      // Cuerpo: cápsula azul (forma típica de personaje)
+      const body = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.5, 1.2, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.4, metalness: 0.3 })
+      );
+      body.castShadow = true;
+
+      // Ojos: dos esferas blancas para saber hacia dónde mira
+      const eyeGeo = new THREE.SphereGeometry(0.08, 8, 8);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(-0.18, 0.55, 0.44);
+      eyeR.position.set( 0.18, 0.55, 0.44);
+
+      playerGroup.add(body, eyeL, eyeR);
+      playerGroup.position.set(0, 0.1, 0);
+      scene.add(playerGroup);
+
+      // ── HITBOX: caja roja wireframe sobre el personaje ────────
+      // En juegos reales es invisible; aquí se ve para aprender
+      const hitbox = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 2.2, 1.1),
+        new THREE.MeshBasicMaterial({ color: 0xff3333, wireframe: true, transparent: true, opacity: 0.45 })
+      );
+      scene.add(hitbox);
+
+      // ── PROYECTIL: esfera amarilla que cruza la escena ────────
+      const bullet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffdd00, emissive: 0xffaa00, emissiveIntensity: 1.2 })
+      );
+      bullet.position.set(-6, 0.1, 0);
+      scene.add(bullet);
+
+      // Luz que acompaña al proyectil para efecto de brillo
+      const bulletLight = new THREE.PointLight(0xffdd00, 1.5, 3);
+      scene.add(bulletLight);
+
+      // Cuadrícula del suelo
+      const grid = new THREE.GridHelper(14, 28, 0x1a3050, 0x0f2035);
+      grid.position.y = -1.0;
+      scene.add(grid);
+
+      // ── TECLADO: registro de qué teclas están pulsadas ────────
+      // Se usa un objeto "keys" donde cada tecla es true/false
+      const keys = {};
+      const onKey = e => { keys[e.code] = e.type === 'keydown'; };
+      window.addEventListener('keydown', onKey);
+      window.addEventListener('keyup',   onKey);
+
+      // ── FÍSICA DE SALTO (variables de estado) ─────────────────
+      let velY    = 0;      // velocidad vertical actual
+      let enSuelo = true;   // ¿el personaje está en el suelo?
+      const SUELO = 0.1;    // altura Y del suelo (posición base del personaje)
+
+      // ── Box3 para detección de colisión AABB ──────────────────
+      const playerBox = new THREE.Box3();
+      const bulletBox = new THREE.Box3();
+
+      // Estado del HUD
+      const estado = { hp: 100, hitCooldown: 0 };
+
+      // Guardamos onKey para poder quitarlo al cambiar de caso
+      return { playerGroup, hitbox, bullet, bulletLight,
+               keys, playerBox, bulletBox, estado,
+               velY, enSuelo, SUELO, onKey };
+    },
+
+    // ── animate(): lógica de juego ejecutada cada frame ──────────
+    animate(obj, t) {
+      const VEL = 0.06;   // velocidad horizontal del personaje
+
+      // ── MOVIMIENTO HORIZONTAL por teclado ─────────────────────
+      // Cada tecla mueve al personaje en su eje correspondiente
+      if (obj.keys['KeyW'] || obj.keys['ArrowUp'])    obj.playerGroup.position.z -= VEL;
+      if (obj.keys['KeyS'] || obj.keys['ArrowDown'])  obj.playerGroup.position.z += VEL;
+      if (obj.keys['KeyA'] || obj.keys['ArrowLeft'])  obj.playerGroup.position.x -= VEL;
+      if (obj.keys['KeyD'] || obj.keys['ArrowRight']) obj.playerGroup.position.x += VEL;
+
+      // Límite del área de juego (no sale de la plataforma)
+      obj.playerGroup.position.x = Math.max(-5, Math.min(5, obj.playerGroup.position.x));
+      obj.playerGroup.position.z = Math.max(-4, Math.min(4, obj.playerGroup.position.z));
+
+      // ── SALTO con gravedad ────────────────────────────────────
+      // Solo puede saltar si está en el suelo (evita doble salto)
+      if ((obj.keys['Space'] || obj.keys['KeyW']) && obj.enSuelo) {
+        obj.velY    = 0.15;   // impulso inicial hacia arriba
+        obj.enSuelo = false;
+      }
+      obj.velY -= 0.008;                             // gravedad: reduce velY cada frame
+      obj.playerGroup.position.y += obj.velY;        // aplicar velocidad vertical
+
+      // Cuando toca el suelo: detener caída
+      if (obj.playerGroup.position.y <= obj.SUELO) {
+        obj.playerGroup.position.y = obj.SUELO;
+        obj.velY    = 0;
+        obj.enSuelo = true;
+      }
+
+      // La hitbox sigue la posición exacta del personaje
+      obj.hitbox.position.copy(obj.playerGroup.position);
+
+      // ── PROYECTIL: avanza automáticamente de izquierda a derecha
+      // Al llegar al extremo derecho, reaparece por la izquierda
+      obj.bullet.position.x += 0.08;
+      if (obj.bullet.position.x > 6) obj.bullet.position.x = -6;
+      obj.bulletLight.position.copy(obj.bullet.position);
+
+      // ── DETECCIÓN DE COLISIÓN (AABB) ──────────────────────────
+      // Box3.setFromObject() recalcula la caja en cada frame
+      // intersectsBox() devuelve true si las dos cajas se solapan
+      obj.playerBox.setFromObject(obj.hitbox);
+      obj.bulletBox.setFromObject(obj.bullet);
+      const isHit = obj.playerBox.intersectsBox(obj.bulletBox);
+
+      // Efecto visual: hitbox se pone rojo brillante al recibir golpe
+      obj.hitbox.material.color.set(isHit ? 0xff0000 : 0xff3333);
+      obj.hitbox.material.opacity = isHit ? 0.85 : 0.45;
+
+      // Reducir HP al recibir golpe (con cooldown para no restar cada frame)
+      if (isHit && obj.estado.hitCooldown <= 0) {
+        obj.estado.hp = Math.max(0, obj.estado.hp - 10);
+        obj.estado.hitCooldown = 0.5;   // segundos de espera entre golpes
+      }
+      if (obj.estado.hitCooldown > 0) obj.estado.hitCooldown -= 0.016;
+
+      // ── ACTUALIZAR HUD ────────────────────────────────────────
+      const bar    = document.getElementById('hud-bar');
+      const hp     = document.getElementById('hud-hp');
+      const status = document.getElementById('hud-status');
+      const hit    = document.getElementById('hud-hit');
+      const score  = document.getElementById('hud-score');
+      if (!bar) return;
+
+      score.textContent  = Math.floor(t * 5);
+      hp.textContent     = obj.estado.hp;
+      bar.style.width    = obj.estado.hp + '%';
+      bar.style.background = obj.estado.hp > 50
+        ? 'linear-gradient(90deg,#22c55e,#86efac)'
+        : obj.estado.hp > 25
+          ? 'linear-gradient(90deg,#f59e0b,#fcd34d)'
+          : 'linear-gradient(90deg,#ef4444,#fca5a5)';
+      status.textContent = isHit ? '¡GOLPE!' : (obj.enSuelo ? 'EN SUELO' : 'EN AIRE');
+      hit.textContent    = isHit ? 'SÍ' : 'NO';
+      hit.className      = 'hud-val' + (isHit ? ' hit' : '');
+    }
+  },
+
+
+  // ══════════════════════════════════════════════
+  //  CASO 2 — SALUD
+  //  Corazón 3D con plano de corte quirúrgico animado.
+  //  Simula la planificación quirúrgica a partir de tomografías.
+  // ══════════════════════════════════════════════
+  {
+    sector: "Salud",
+    title: "Planificación quirúrgica — Órgano 3D",
+    desc: "Los cirujanos generan modelos 3D a partir de tomografías (TC) para planificar operaciones antes de entrar al quirófano, reduciendo riesgos y tiempos de cirugía.",
+    problem: "Las imágenes 2D de rayos X o TC no permiten al cirujano visualizar la profundidad ni planificar el acceso quirúrgico con precisión.",
+    solution: "El modelo 3D del órgano permite rotar, seccionar y medir distancias desde cualquier ángulo antes de la operación real.",
+    color: 0xef4444,
+    code: `<span class="cc">// Modelo del corazón (simplificado)</span>
+<span class="ck">const</span> <span class="cv">heartGeo</span> = <span class="ck">new</span> THREE.SphereGeometry(
+  <span class="cn">1</span>, <span class="cn">32</span>, <span class="cn">32</span>
+);
+heartGeo.scale(<span class="cn">1</span>, <span class="cn">1.2</span>, <span class="cn">0.85</span>);
+
+<span class="ck">const</span> <span class="cv">mat</span> = <span class="ck">new</span> THREE.MeshStandardMaterial({
+  color: <span class="cn">0xcc2233</span>,
+  roughness: <span class="cn">0.6</span>,
+  transparent: <span class="ck">true</span>,
+  opacity: <span class="cn">0.85</span>,
+});
+
+<span class="cc">// Plano de corte quirúrgico</span>
+<span class="ck">const</span> <span class="cv">planeGeo</span> = <span class="ck">new</span> THREE.PlaneGeometry(<span class="cn">3</span>, <span class="cn">3</span>);
+<span class="ck">const</span> <span class="cv">planeMat</span> = <span class="ck">new</span> THREE.MeshBasicMaterial({
+  color: <span class="cn">0x00ffcc</span>, transparent: <span class="ck">true</span>,
+  opacity: <span class="cn">0.2</span>, side: THREE.DoubleSide
+});
+<span class="ck">const</span> <span class="cv">cutPlane</span> = <span class="ck">new</span> THREE.Mesh(planeGeo, planeMat);
+scene.add(cutPlane); <span class="cc">// Plano de incisión</span>`,
+    build(scene) {
+      addLights(scene);
+
+      // Corazón: esfera escalada para darle forma ovalada
+      const geo = new THREE.SphereGeometry(1, 32, 32);
+      geo.applyMatrix4(new THREE.Matrix4().makeScale(1, 1.2, 0.85));
+      const heart = new THREE.Mesh(geo,
+        new THREE.MeshStandardMaterial({
+          color: 0xcc2233, roughness: 0.55, metalness: 0.1,
+          transparent: true, opacity: 0.88
+        })
+      );
+      heart.castShadow = true;
+      scene.add(heart);
+
+      // Aorta: cilindro cónico encima del corazón
+      const aorta = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.18, 1.4, 16),
+        new THREE.MeshStandardMaterial({ color: 0xaa1122, roughness: 0.6 })
+      );
+      aorta.position.set(0.2, 1.3, 0);
+      scene.add(aorta);
+
+      // Plano de corte quirúrgico: superficie semitransparente cian
+      const planeMat = new THREE.MeshBasicMaterial({
+        color: 0x00ffcc, transparent: true, opacity: 0.18, side: THREE.DoubleSide
+      });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), planeMat);
+      plane.rotation.x = Math.PI / 2;
+      plane.position.y = 0.2;
+      scene.add(plane);
+
+      // Borde del plano de corte (líneas cian)
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.PlaneGeometry(3.5, 3.5)),
+        new THREE.LineBasicMaterial({ color: 0x00ffcc, transparent: true, opacity: 0.6 })
+      );
+      edges.rotation.x = Math.PI / 2;
+      edges.position.y = 0.2;
+      scene.add(edges);
+
+      return { heart, aorta, plane, edges };
+    },
+    animate(obj, t) {
+      // El corazón y la aorta rotan juntos
+      obj.heart.rotation.y = t * 0.3;
+      obj.aorta.rotation.y = t * 0.3;
+      // Latido: escala oscila ligeramente con seno
+      const beat = 1 + Math.sin(t * 2.5) * 0.04;
+      obj.heart.scale.set(beat, beat * 1.02, beat);
+      // El plano de corte sube y baja (simula planificación de la incisión)
+      obj.plane.position.y = 0.2 + Math.sin(t * 0.7) * 0.5;
+      obj.edges.position.y = 0.2 + Math.sin(t * 0.7) * 0.5;
+    }
+  },
+
+
+  // ══════════════════════════════════════════════
+  //  CASO 3 — ARQUITECTURA
+  //  Edificio BIM semitransparente con tuberías internas.
+  //  La tubería del centro parpadea indicando un conflicto (colisión).
+  // ══════════════════════════════════════════════
+  {
+    sector: "Arquitectura",
+    title: "Maqueta digital BIM de edificio",
+    desc: "Antes de construir, los arquitectos crean modelos BIM 3D del edificio completo. Esto permite detectar conflictos entre estructura, instalaciones eléctricas y tuberías.",
+    problem: "En planos 2D, los conflictos entre vigas, tuberías y cables eléctricos no son visibles hasta la construcción, generando retrasos costosos.",
+    solution: "El modelo 3D detecta colisiones automáticamente y permite simular la iluminación natural, ventilación y evacuación antes de construir.",
+    color: 0xf59e0b,
+    code: `<span class="cc">// Estructura del edificio (semitransparente)</span>
+<span class="ck">const</span> <span class="cv">buildingGeo</span> = <span class="ck">new</span> THREE.BoxGeometry(<span class="cn">3</span>, <span class="cn">5</span>, <span class="cn">2</span>);
+<span class="ck">const</span> <span class="cv">buildingMat</span> = <span class="ck">new</span> THREE.MeshStandardMaterial({
+  color: <span class="cn">0xe8d5a0</span>, roughness: <span class="cn">0.8</span>,
+  transparent: <span class="ck">true</span>, opacity: <span class="cn">0.7</span>,
+});
+<span class="ck">const</span> <span class="cv">building</span> = <span class="ck">new</span> THREE.Mesh(buildingGeo, buildingMat);
+
+<span class="cc">// Tuberías de instalaciones internas</span>
+<span class="ck">const</span> <span class="cv">pipeGeo</span> = <span class="ck">new</span> THREE.CylinderGeometry(<span class="cn">0.08</span>, <span class="cn">0.08</span>, <span class="cn">3.2</span>);
+<span class="ck">const</span> <span class="cv">pipeMat</span> = <span class="ck">new</span> THREE.MeshStandardMaterial(
+  { color: <span class="cn">0x3b82f6</span> }   <span class="cc">// azul = agua</span>
+);
+
+<span class="cc">// Detectar colisión tubería ↔ viga</span>
+<span class="ck">const</span> <span class="cv">box1</span> = <span class="ck">new</span> THREE.Box3().setFromObject(pipe);
+<span class="ck">const</span> <span class="cv">box2</span> = <span class="ck">new</span> THREE.Box3().setFromObject(beam);
+<span class="ck">if</span> (box1.intersectsBox(box2)) {
+  pipe.material.color.set(<span class="cn">0xff0000</span>); <span class="cc">// ¡conflicto!</span>
+}`,
+    build(scene) {
+      addLights(scene, 0xfff5e0);
+      addFloor(scene, 0x1a1408);
+
+      // Edificio traslúcido (se puede ver el interior)
+      const building = new THREE.Mesh(
+        new THREE.BoxGeometry(3, 5, 2),
+        new THREE.MeshStandardMaterial({
+          color: 0xe8d5a0, roughness: 0.8, transparent: true, opacity: 0.22
+        })
+      );
+      building.position.y = 1.5;
+      building.castShadow = true;
+      scene.add(building);
+
+      // Aristas del edificio resaltadas en amarillo
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(3, 5, 2)),
+        new THREE.LineBasicMaterial({ color: 0xf59e0b, opacity: 0.7, transparent: true })
+      );
+      edges.position.y = 1.5;
+      scene.add(edges);
+
+      // Pisos internos del edificio (4 plantas)
+      for (let i = 0; i < 4; i++) {
+        const floor = new THREE.Mesh(
+          new THREE.BoxGeometry(3, 0.08, 2),
+          new THREE.MeshStandardMaterial({ color: 0xd4b87a, roughness: 0.9 })
+        );
+        floor.position.y = i * 1.25 + 0.02;
+        scene.add(floor);
+      }
+
+      // Tuberías verticales (azul=agua, rojo=conflicto, verde=gas)
+      const pipes = [];
+      const pipeData = [
+        { x: -0.8, color: 0x3b82f6 }, // agua
+        { x:  0.0, color: 0xff3333 }, // conflicto con viga
+        { x:  0.8, color: 0x22c55e }, // gas
+      ];
+      pipeData.forEach(d => {
+        const p = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07, 0.07, 5, 12),
+          new THREE.MeshStandardMaterial({
+            color: d.color, roughness: 0.4, metalness: 0.6
+          })
+        );
+        p.position.set(d.x, 2.5, 0.3);
+        scene.add(p);
+        pipes.push(p);
+      });
+
+      // Viga horizontal que intersecta con la tubería central
+      const beam = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.18, 0.18),
+        new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.7, roughness: 0.3 })
+      );
+      beam.position.set(0, 1.25, 0.3);
+      scene.add(beam);
+
+      const grid = new THREE.GridHelper(12, 24, 0x2a1f08, 0x1a1408);
+      grid.position.y = -1.0;
+      scene.add(grid);
+
+      return { building, edges, pipes };
+    },
+    animate(obj, t) {
+      // La tubería conflictiva (índice 1) parpadea: opacity oscila con seno
+      obj.pipes[1].material.opacity = 0.5 + 0.5 * Math.abs(Math.sin(t * 3));
+      obj.pipes[1].material.transparent = true;
+    }
+  },
+
+
+  // ══════════════════════════════════════════════
+  //  CASO 4 — MEDICINA
+  //  Prótesis personalizada: miembro residual + socket + vástago + pie.
+  //  Anillos de escaneo 3D animados sobre el miembro.
+  // ══════════════════════════════════════════════
+  {
+    sector: "Medicina",
+    title: "Diseño de prótesis personalizada",
+    desc: "A partir del escaneo 3D de un muñón, se diseña digitalmente una prótesis de ajuste perfecto. El modelo se envía directamente a una impresora 3D médica.",
+    problem: "Las prótesis estándar no se ajustan a la anatomía particular de cada paciente, causando dolor, lesiones y rechazo.",
+    solution: "El modelado 3D del miembro residual permite crear una prótesis a medida en horas, con ajuste preciso y menor costo que las técnicas tradicionales.",
+    color: 0x22c55e,
+    code: `<span class="cc">// Escaneo del miembro residual</span>
+<span class="ck">const</span> <span class="cv">stumpGeo</span> = <span class="ck">new</span> THREE.CylinderGeometry(
+  <span class="cn">0.4</span>, <span class="cn">0.55</span>, <span class="cn">1.8</span>, <span class="cn">32</span>
+);
+<span class="ck">const</span> <span class="cv">stump</span> = <span class="ck">new</span> THREE.Mesh(stumpGeo,
+  <span class="ck">new</span> THREE.MeshStandardMaterial({
+    color: <span class="cn">0xf5c8a0</span>, roughness: <span class="cn">0.9</span>
+  })
+);
+
+<span class="cc">// Prótesis generada a medida</span>
+<span class="ck">const</span> <span class="cv">prosGeo</span> = <span class="ck">new</span> THREE.CylinderGeometry(
+  <span class="cn">0.3</span>, <span class="cn">0.1</span>, <span class="cn">2.2</span>, <span class="cn">32</span>
+);
+<span class="ck">const</span> <span class="cv">prosthesis</span> = <span class="ck">new</span> THREE.Mesh(prosGeo,
+  <span class="ck">new</span> THREE.MeshStandardMaterial({
+    color: <span class="cn">0xaaccff</span>,
+    metalness: <span class="cn">0.8</span>, roughness: <span class="cn">0.2</span>
+  })
+);
+prosthesis.position.y = -<span class="cn">2.0</span>; <span class="cc">// encaja debajo del muñón</span>`,
+    build(scene) {
+      addLights(scene);
+      addFloor(scene, 0x0a160f);
+
+      // Miembro residual (muñón): cilindro cónico color piel
+      const stump = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.56, 1.8, 32),
+        new THREE.MeshStandardMaterial({ color: 0xf5c8a0, roughness: 0.88 })
+      );
+      stump.position.y = 1.6;
+      stump.castShadow = true;
+      scene.add(stump);
+
+      // Socket: copa de encaje entre muñón y vástago
+      const socket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.52, 0.48, 0.55, 32, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0x22c55e, roughness: 0.3, metalness: 0.5, side: THREE.DoubleSide
+        })
+      );
+      socket.position.y = 0.64;
+      scene.add(socket);
+
+      // Vástago: parte central metálica de la prótesis
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.14, 1.6, 24),
+        new THREE.MeshStandardMaterial({ color: 0xaaccff, metalness: 0.85, roughness: 0.15 })
+      );
+      shaft.position.y = -0.4;
+      scene.add(shaft);
+
+      // Pie: caja rectangular en la base
+      const foot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.18, 1.1),
+        new THREE.MeshStandardMaterial({ color: 0x334455, roughness: 0.6, metalness: 0.4 })
+      );
+      foot.position.set(0.15, -1.35, 0.2);
+      scene.add(foot);
+
+      // Anillos de escaneo: anillos semitransparentes que suben por el muñón
+      const scanMat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e, transparent: true, opacity: 0.15, side: THREE.DoubleSide
+      });
+      for (let i = 0; i < 8; i++) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.62, 32), scanMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.9 + i * 0.2;
+        scene.add(ring);
+      }
+
+      const grid = new THREE.GridHelper(10, 20, 0x0f2a18, 0x0a160f);
+      grid.position.y = -1.6;
+      scene.add(grid);
+
+      return { stump, socket, shaft };
+    },
+    animate(obj, t) {
+      // Los tres componentes rotan juntos (vista 360°)
+      obj.stump.rotation.y  = t * 0.25;
+      obj.socket.rotation.y = t * 0.25;
+      obj.shaft.rotation.y  = t * 0.25;
+    }
+  },
+
+
+  // ══════════════════════════════════════════════
+  //  CASO 5 — EDUCACIÓN
+  //  Sistema solar con 4 planetas orbitando el sol.
+  //  Fondo estrellado generado con puntos aleatorios.
+  // ══════════════════════════════════════════════
+  {
+    sector: "Educación",
+    title: "Sistema solar interactivo",
+    desc: "En lugar de observar ilustraciones estáticas en libros, los estudiantes interactúan con modelos 3D de planetas a escala real, comprendiendo distancias, órbitas y escalas de forma intuitiva.",
+    problem: "Los libros de texto no transmiten la escala real del espacio ni el movimiento orbital, dificultando la comprensión conceptual.",
+    solution: "Un modelo 3D interactivo del sistema solar permite explorar órbitas, velocidades angulares y comparar tamaños de planetas en tiempo real.",
+    color: 0xa855f7,
+    code: `<span class="cc">// Sol central (emisivo: no necesita luz externa)</span>
+<span class="ck">const</span> <span class="cv">sun</span> = <span class="ck">new</span> THREE.Mesh(
+  <span class="ck">new</span> THREE.SphereGeometry(<span class="cn">1.2</span>, <span class="cn">32</span>, <span class="cn">32</span>),
+  <span class="ck">new</span> THREE.MeshBasicMaterial({ color: <span class="cn">0xffdd44</span> })
+);
+
+<span class="cc">// Planetas: radio orbital, tamaño, color y velocidad</span>
+<span class="ck">const</span> <span class="cv">planets</span> = [
+  { r: <span class="cn">2.5</span>, size: <span class="cn">0.18</span>, color: <span class="cn">0x4488ff</span>, speed: <span class="cn">1.0</span> },
+  { r: <span class="cn">4.0</span>, size: <span class="cn">0.28</span>, color: <span class="cn">0xff8844</span>, speed: <span class="cn">0.6</span> },
+  { r: <span class="cn">5.8</span>, size: <span class="cn">0.22</span>, color: <span class="cn">0x44ff88</span>, speed: <span class="cn">0.4</span> },
+];
+
+<span class="cc">// Movimiento orbital: posición en coordenadas polares</span>
+planets.forEach((p, i) => {
+  p.mesh.position.x = Math.cos(t * p.speed) * p.r;
+  p.mesh.position.z = Math.sin(t * p.speed) * p.r;
+});`,
+    build(scene) {
+      // Fondo estrellado: 600 puntos en posiciones aleatorias
+      const starGeo = new THREE.BufferGeometry();
+      const starPos = new Float32Array(600 * 3);
+      for (let i = 0; i < 600 * 3; i++) starPos[i] = (Math.random() - 0.5) * 60;
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      scene.add(new THREE.Points(
+        starGeo,
+        new THREE.PointsMaterial({ color: 0xffffff, size: 0.06 })
+      ));
+
+      // Sol: usa MeshBasicMaterial (no necesita iluminación; es la fuente)
+      const sun = new THREE.Mesh(
+        new THREE.SphereGeometry(1.2, 32, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffdd44 })
+      );
+      scene.add(sun);
+      // Luz puntual del sol que ilumina los planetas
+      scene.add(new THREE.PointLight(0xffdd44, 2, 30));
+
+      // Planetas: datos de cada uno (radio orbital, tamaño, color, velocidad)
+      const data = [
+        { r: 2.6, size: 0.18, color: 0x8888cc, speed: 1.0,  name: 'Mercurio' },
+        { r: 3.6, size: 0.28, color: 0xffaa44, speed: 0.65, name: 'Venus'    },
+        { r: 4.8, size: 0.30, color: 0x4488ff, speed: 0.45, name: 'Tierra'   },
+        { r: 6.2, size: 0.20, color: 0xff6633, speed: 0.30, name: 'Marte'    },
+      ];
+      const meshes = data.map(d => {
+        // Línea circular que representa la órbita
+        const orbitPoints = [];
+        for (let i = 0; i <= 64; i++) {
+          const a = (i / 64) * Math.PI * 2;
+          orbitPoints.push(new THREE.Vector3(Math.cos(a) * d.r, 0, Math.sin(a) * d.r));
+        }
+        const orbit = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(orbitPoints),
+          new THREE.LineBasicMaterial({ color: 0x223344, transparent: true, opacity: 0.5 })
+        );
+        scene.add(orbit);
+
+        // Esfera del planeta
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(d.size, 20, 20),
+          new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.7, metalness: 0.1 })
+        );
+        scene.add(mesh);
+        return { mesh, ...d };
+      });
+
+      scene.add(new THREE.AmbientLight(0x111122, 0.5));
+      return { meshes, sun };
+    },
+    animate(obj, t) {
+      // El sol gira lentamente sobre sí mismo
+      obj.sun.rotation.y = t * 0.1;
+      // Cada planeta se mueve en su órbita con su velocidad propia
+      obj.meshes.forEach(p => {
+        // Coordenadas polares → cartesianas
+        p.mesh.position.x = Math.cos(t * p.speed) * p.r;
+        p.mesh.position.z = Math.sin(t * p.speed) * p.r;
+        p.mesh.rotation.y = t * p.speed * 2;  // rotación propia
+      });
+    }
+  },
+
+
+  // ══════════════════════════════════════════════
+  //  CASO 6 — INGENIERÍA
+  //  Puente colgante con cables, vehículo en movimiento
+  //  y zona de tensión que pulsa en rojo.
+  // ══════════════════════════════════════════════
+  {
+    sector: "Ingeniería",
+    title: "Simulación de puente — análisis estructural",
+    desc: "Antes de construir un puente, los ingenieros simulan las cargas, tensiones y deformaciones mediante modelos 3D. Esto evita fallas estructurales y optimiza el uso de materiales.",
+    problem: "Los cálculos estructurales 2D no capturan las fuerzas torsionales ni las resonancias que actúan en los tres ejes del puente.",
+    solution: "El modelo 3D permite aplicar cargas virtuales (vehículos, viento, sismos) y visualizar zonas de tensión máxima antes de fabricar una sola pieza.",
+    color: 0xf97316,
+    code: `<span class="cc">// Tablero del puente (caja horizontal)</span>
+<span class="ck">const</span> <span class="cv">deck</span> = <span class="ck">new</span> THREE.Mesh(
+  <span class="ck">new</span> THREE.BoxGeometry(<span class="cn">8</span>, <span class="cn">0.2</span>, <span class="cn">1.5</span>),
+  <span class="ck">new</span> THREE.MeshStandardMaterial({
+    color: <span class="cn">0x888888</span>, metalness: <span class="cn">0.7</span>
+  })
+);
+
+<span class="cc">// Torres de soporte verticales</span>
+<span class="ck">const</span> <span class="cv">tower</span> = <span class="ck">new</span> THREE.Mesh(
+  <span class="ck">new</span> THREE.BoxGeometry(<span class="cn">0.2</span>, <span class="cn">3</span>, <span class="cn">0.2</span>),
+  <span class="ck">new</span> THREE.MeshStandardMaterial({
+    color: <span class="cn">0xf97316</span>, metalness: <span class="cn">0.6</span>
+  })
+);
+
+<span class="cc">// Zona de tensión máxima (rojo pulsante)</span>
+<span class="ck">const</span> <span class="cv">stressMat</span> = <span class="ck">new</span> THREE.MeshStandardMaterial({
+  color: <span class="cn">0xff2200</span>,
+  emissive: <span class="cn">0xff1100</span>,
+  emissiveIntensity: <span class="cn">0.4</span>,
+});`,
+    build(scene) {
+      addLights(scene, 0xfff0e0);
+      addFloor(scene, 0x0f1008);
+
+      // Tablero principal del puente
+      const deck = new THREE.Mesh(
+        new THREE.BoxGeometry(8, 0.22, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.65, roughness: 0.35 })
+      );
+      deck.position.y = 0;
+      deck.castShadow = true;
+      scene.add(deck);
+
+      // Zona central de máxima tensión (rojo brillante)
+      const stress = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 0.24, 1.62),
+        new THREE.MeshStandardMaterial({
+          color: 0xff2200, emissive: 0xff1100, emissiveIntensity: 0.5
+        })
+      );
+      stress.position.y = 0;
+      scene.add(stress);
+
+      // Torres y cables (se crean simétricamente a -2.8 y +2.8)
+      [-2.8, 2.8].forEach(x => {
+        // Torre vertical
+        const tower = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 3, 0.22),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.6, roughness: 0.3 })
+        );
+        tower.position.set(x, 1.5, 0);
+        tower.castShadow = true;
+        scene.add(tower);
+
+        // Travesaño horizontal en la cima de la torre
+        const cross = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.16, 1.8),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.6 })
+        );
+        cross.position.set(x, 2.8, 0);
+        scene.add(cross);
+
+        // Cables: líneas desde la cima hasta distintos puntos del tablero
+        for (let i = -3.5; i <= 3.5; i += 0.7) {
+          const pts = [
+            new THREE.Vector3(x, 3, 0),
+            new THREE.Vector3(i, 0.12, 0)
+          ];
+          const cable = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.LineBasicMaterial({ color: 0xcccccc, transparent: true, opacity: 0.5 })
+          );
+          scene.add(cable);
+        }
+      });
+
+      // Vehículo que cruza el puente (caja azul)
+      const car = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 0.3, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.4 })
+      );
+      car.position.set(-3.5, 0.26, 0);
+      scene.add(car);
+
+      const grid = new THREE.GridHelper(16, 30, 0x1a1808, 0x0f1008);
+      grid.position.y = -1.2;
+      scene.add(grid);
+
+      return { deck, stress, car };
+    },
+    animate(obj, t) {
+      // El carro avanza de izquierda a derecha y se reinicia con módulo (%)
+      obj.car.position.x = -3.8 + ((t * 0.8) % 7.6);
+      // La zona roja pulsa su brillo con seno (simula tensión dinámica)
+      const pulse = 0.4 + 0.35 * Math.abs(Math.sin(t * 2));
+      obj.stress.material.emissiveIntensity = pulse;
+    }
+  }
+];
+
+
+// ═══════════════════════════════════════════════════════════════
+//  CONFIGURACIÓN DE THREE.JS
+//  Aquí se crean los tres componentes principales de cualquier
+//  escena 3D con Three.js: escena, cámara y renderer.
+// ═══════════════════════════════════════════════════════════════
+
+// Contenedor HTML donde se insertará el canvas
+const wrap = document.getElementById('canvas-wrap');
+
+// ESCENA: el "mundo" que contiene todos los objetos 3D
+const scene = new THREE.Scene();
+
+// CÁMARA: perspectiva (como el ojo humano)
+// Parámetros: FOV(°), aspect ratio, near clip, far clip
+const camera = new THREE.PerspectiveCamera(60, wrap.clientWidth / wrap.clientHeight, 0.1, 200);
+camera.position.set(0, 3, 7);  // posición inicial
+
+// RENDERER: convierte la escena 3D en píxeles usando WebGL
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));  // limita a 2x para rendimiento
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;  // sombras suaves
+wrap.appendChild(renderer.domElement);  // añade el <canvas> al DOM
+
+// ORBIT CONTROLS: permite al usuario mover la cámara con el ratón
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;       // movimiento con inercia (más suave)
+controls.dampingFactor = 0.06;
+controls.minDistance = 2;            // zoom mínimo
+controls.maxDistance = 20;           // zoom máximo
+
+
+// ═══════════════════════════════════════════════════════════════
+//  FUNCIONES AUXILIARES
+//  Se reusan en todos los casos para evitar repetición de código.
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * addFloor: añade un plano horizontal como suelo de la escena.
+ * @param {THREE.Scene} scene - la escena donde agregar el suelo
+ * @param {number} color - color hexadecimal del suelo
+ */
+function addFloor(scene, color = 0x0d1520) {
+  const f = new THREE.Mesh(
+    new THREE.PlaneGeometry(30, 30),
+    new THREE.MeshStandardMaterial({ color, roughness: 1 })
+  );
+  f.rotation.x = -Math.PI / 2;  // girar el plano para que quede horizontal
+  f.position.y = -1.6;
+  f.receiveShadow = true;
+  scene.add(f);
+}
+
+/**
+ * addLights: añade iluminación estándar a la escena.
+ * - AmbientLight: luz global suave (sin sombras)
+ * - DirectionalLight: luz principal con sombras (simula el sol)
+ * - PointLight: luz de relleno lateral (reduce las sombras duras)
+ * @param {THREE.Scene} scene
+ * @param {number} color - tono de color de la luz
+ */
+function addLights(scene, color = 0xffffff) {
+  scene.add(new THREE.AmbientLight(color, 0.45));
+  const d = new THREE.DirectionalLight(color, 1.2);
+  d.position.set(6, 10, 8);
+  d.castShadow = true;
+  d.shadow.mapSize.set(1024, 1024);  // resolución del mapa de sombras
+  scene.add(d);
+  const fill = new THREE.PointLight(0x2244aa, 0.5, 25);
+  fill.position.set(-6, 4, -6);
+  scene.add(fill);
+}
+
+/**
+ * resize: actualiza la cámara y el renderer cuando cambia el tamaño de la ventana.
+ * Necesario para que la escena no se deforme al redimensionar.
+ */
+function resize() {
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();  // aplica el nuevo aspecto
+  renderer.setSize(W, H);
+}
+window.addEventListener('resize', resize);
+resize();  // llamada inicial para ajustar al tamaño actual
+
+
+// ═══════════════════════════════════════════════════════════════
+//  ESTADO ACTIVO
+//  Variables que guardan el caso y los objetos 3D activos.
+// ═══════════════════════════════════════════════════════════════
+
+let activeObj  = null;  // objetos 3D devueltos por build() del caso actual
+let activeCaso = null;  // referencia al objeto de datos del caso actual
+
+/**
+ * clearScene: elimina todos los objetos de la escena.
+ * Se llama antes de cargar un nuevo caso.
+ */
+function clearScene() {
+  while (scene.children.length > 0) scene.remove(scene.children[0]);
+  renderer.shadowMap.enabled = true;
+}
+
+/**
+ * loadCaso: carga un caso por su índice en el array CASOS.
+ * 1. Limpia la escena anterior
+ * 2. Configura fondo y niebla
+ * 3. Llama a build() para construir la escena 3D
+ * 4. Actualiza la barra lateral con la info del caso
+ * 5. Marca la pestaña como activa
+ */
+function loadCaso(idx) {
+  clearScene();
+  const c = CASOS[idx];
+  activeCaso = c;
+
+  // Color de fondo oscuro según el sector (cada caso tiene su atmósfera)
+  const bgColors = {
+    'Videojuegos': 0x040810,
+    'Salud':       0x060810,
+    'Arquitectura':0x08070a,
+    'Medicina':    0x04100a,
+    'Educación':   0x02030f,
+    'Ingeniería':  0x090800,
+  };
+  scene.background = new THREE.Color(bgColors[c.sector] || 0x070b12);
+  // Niebla: hace que los objetos lejanos se difuminen con el fondo
+  scene.fog = new THREE.Fog(bgColors[c.sector] || 0x070b12, 14, 35);
+
+  // Construir la escena 3D del caso y guardar sus objetos animables
+  activeObj = c.build(scene);
+
+  // Resetear posición y objetivo de la cámara
+  camera.position.set(0, 3, 7);
+  controls.target.set(0, 0.5, 0);
+  controls.update();
+
+  // Actualizar el contenido de la barra lateral
+  document.getElementById('info-sector').textContent   = c.sector.toUpperCase();
+  document.getElementById('info-title').textContent    = c.title;
+  document.getElementById('info-desc').textContent     = c.desc;
+  document.getElementById('info-problem').textContent  = c.problem;
+  document.getElementById('info-solution').textContent = c.solution;
+  document.getElementById('code-block').innerHTML      = c.code;
+  document.getElementById('lbl-scene').textContent     = c.sector;
+
+  // Mostrar/ocultar elementos extra del HUD del videojuego
+  const isGameCase = c.sector === 'Videojuegos';
+  document.getElementById('game-hud').style.display       = isGameCase ? 'block'  : 'none';
+  document.getElementById('hitbox-legend').style.display  = isGameCase ? 'flex'   : 'none';
+
+  // Marcar la pestaña activa (quita .active de todas y lo añade a la actual)
+  document.querySelectorAll('.tab').forEach((t, i) =>
+    t.classList.toggle('active', i === idx)
+  );
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+//  CREACIÓN DINÁMICA DE LAS PESTAÑAS
+//  Por cada caso en CASOS[], se crea un botón <button class="tab">
+//  y se añade al <nav id="tabs">. Al hacer click llama a loadCaso(i).
+// ═══════════════════════════════════════════════════════════════
+const nav = document.getElementById('tabs');
+CASOS.forEach((c, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'tab';
+  btn.textContent = c.sector;
+  btn.onclick = () => loadCaso(i);
+  nav.appendChild(btn);
+});
+
+
+// ═══════════════════════════════════════════════════════════════
+//  LOOP DE ANIMACIÓN (render loop)
+//  requestAnimationFrame llama a animate() ~60 veces por segundo.
+//  En cada frame:
+//    1. Incrementa el tiempo t (≈ 0.016s por frame)
+//    2. Llama a animate() del caso activo para mover los objetos
+//    3. Actualiza OrbitControls (para el damping/inercia)
+//    4. Renderiza la escena con la cámara
+// ═══════════════════════════════════════════════════════════════
+let t = 0;  // tiempo acumulado en segundos
+function animate() {
+  requestAnimationFrame(animate);    // programa el siguiente frame
+  t += 0.016;                        // ~1/60s por frame
+  if (activeCaso && activeObj) activeCaso.animate(activeObj, t);
+  controls.update();                 // necesario si enableDamping = true
+  renderer.render(scene, camera);
+}
+animate();  // arranca el loop
+
+// Cargar el primer caso al inicio (índice 0 = Videojuegos)
+loadCaso(0);
+</script>
+</body>
+</html>
